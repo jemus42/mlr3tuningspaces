@@ -10,5 +10,5 @@ test_that("sbb tuning spaces can be applied", {
   library(mlr3extralearners)
 
   data = as.data.table(mlr_tuning_spaces)[grepl("\\.sbb$", key)]
-  suppressWarnings(mapply(test_tuning_space, data$key, data$learner))
+  mapply(test_tuning_space, data$key, data$learner)
 })

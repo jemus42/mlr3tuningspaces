@@ -19,6 +19,9 @@ test_tuning_space = function(key, learner) {
   learner = mlr_tuning_spaces$get(key)$get_learner()
   expect_learner(learner)
   expect_names(names(learner$param_set$values), must.include = names(mlr_tuning_spaces$get(key)$values))
+
+  expect_class(as_search_space(mlr_tuning_spaces$get(key)), "ParamSet")
+  expect_output(print(mlr_tuning_spaces$get(key)))
 }
 
 sortnames = function(x) {

@@ -1,6 +1,7 @@
 # mlr3tuningspaces (development version)
 
-* feat: Added tuning spaces for survival learners from the Burk et al. (2026) article.
+* feat: Add tuning spaces for survival learners from the Burk et al. (2026) article (#47).
+* fix: `as.data.table.TuningSpace()` and the `$print()` method of `TuningSpace` show the bounds of `to_tune(p_dbl(logscale = TRUE))` tokens on the original scale, show the levels of factor parameters, and the printer shows constant parameter values (#47).
 
 # mlr3tuningspaces 0.7.0
 

@@ -6,7 +6,7 @@ Authors@R: c(
            comment = c(ORCID = "0000-0002-8115-0400")),
     person("Michel", "Lang", , "michellang@gmail.com", role = "ctb",
            comment = c(ORCID = "0000-0001-9754-0393")),
-    person("Lukas", "Burk", , "github@quantenbrot.de", role = c("ctb"),
+    person("Lukas", "Burk", , "github@quantenbrot.de", role = "ctb",
            comment = c(ORCID = "0000-0001-7528-3795"))
   )
 Description: Collection of search spaces for hyperparameter optimization in the
@@ -46,7 +46,6 @@ Additional_repositories: https://mlr-org.r-universe.dev
 Config/testthat/edition: 3
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 Collate:
     'mlr_tuning_spaces.R'
     'TuningSpace.R'
@@ -58,3 +57,4 @@ Collate:
     'tuning_spaces_rtdl.R'
     'tuning_spaces_sbb.R'
     'zzz.R'
+Config/roxygen2/version: 8.1.0

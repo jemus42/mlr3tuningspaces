@@ -26,18 +26,47 @@ Burk L, Zobolas J, Bischl B, Bender A, Wright MN, Sonabend R (2026).
 }
 \description{
 Tuning spaces for survival learners from the Burk (2026) article.
-The learners are provided by \CRANpkg{mlr3proba} and \pkg{mlr3extralearners}.
+The learners are provided by \pkg{mlr3proba} and \pkg{mlr3extralearners}.
 
+The tuning spaces follow the experiment code of the article
+(\url{https://github.com/slds-lmu/paper_2023_survival_benchmark}),
+which is the record of the configurations that were actually run.
 The tuning spaces only cover the learner hyperparameters.
 In the article, each learner was additionally wrapped in a preprocessing pipeline,
-tuned with Bayesian optimization (grid search for \code{surv.flexspline} and \code{surv.rpart}),
-and XGBoost used the outer test set for early stopping.
+and tuned with Bayesian optimization (grid search for \code{surv.flexspline} and \code{surv.rpart}).
 Log-transformed ranges such as \eqn{2^x, x \in [-10, 10]} are expressed as equivalent \code{logscale = TRUE} ranges.
+
+Some configurations in the tuning spaces fail to train, e.g. \code{sample.fraction = 0} for \code{surv.ranger},
+\code{nu = 0} for \code{surv.mboost}, or extreme values of \code{gamma} and \code{mu} for \code{surv.svm}.
+The article used the Kaplan-Meier estimator as a fallback learner for failed iterations,
+e.g. \code{learner$encapsulate("evaluate", lrn("surv.kaplan"))},
+and we recommend the same when tuning with these spaces.
 
 The Akritas estimator and the parametric AFT model from the article are not included,
 because their learners were removed from \pkg{mlr3extralearners}.
+The additive Cox model, the Cox proportional hazards model, and the Kaplan-Meier and Nelson-Aalen estimators
+are not included because they were not tuned.
 The flexible parametric spline model uses \code{surv.flexspline}, the renamed \code{surv.flexible} learner.
 }
+\section{Deviations from the article}{
+
+The search spaces in Table 5 of the supplementary material of the article differ from the experiment code in the
+following points.
+The tuning spaces follow the experiment code.
+\itemize{
+\item XGBoost: \code{eta} is tuned in \eqn{[0, 1]} instead of \eqn{[10^{-5}, 10^5]},
+and \code{colsample_bytree} in \eqn{[0, 1]} instead of \eqn{(0, 1]}.
+\item Survival SVM: \code{gamma} and \code{mu} are tuned in \eqn{[10^{-10}, 10^{10}]} instead of \eqn{[2^{-10}, 2^{10}]}.
+\item Oblique random survival forest: \code{alpha} is not tuned,
+and \code{split_min_obs} is set to \code{leaf_min_events + 5} instead of \code{split_min_events + 5}.
+\item Model-based boosting: \code{nu} is tuned in \eqn{[0, 0.1]} instead of \eqn{(0, 0.1]}.
+\item Flexible parametric splines: \code{k} is tuned in \eqn{\{1, \dots, 10\}} as in Table 5,
+while the main text of the article states \eqn{\{2, \dots, 10\}}.
+\item Random forests: \code{mtry} is tuned as a ratio of the number of features (\code{mtry.ratio}, \code{mtryratio}, \code{mtry_ratio})
+instead of \eqn{\{1, \dots, p\}}.
+}
+}
+
 \section{cv_glmnet tuning space}{
 
 \itemize{
@@ -195,6 +224,8 @@ CoxBoost tunes itself via internal cross-validation, so this tuning space only c
 
 The XGBoost tuning spaces tune \code{nrounds} internally via early stopping,
 so the learner's \verb{$validate} field must be set, e.g. \code{lts("surv.xgboost.cox.sbb")$get_learner(validate = 0.2)}.
+In the article, \verb{$validate} was set to \code{"test"}, so early stopping used the test sets of the inner resampling.
+The final model was trained with the mean of the early stopped \code{nrounds}.
 }
 
 \section{svm tuning space}{

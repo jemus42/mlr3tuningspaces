@@ -4,17 +4,43 @@
 #'
 #' @description
 #' Tuning spaces for survival learners from the `r cite_bib("burk_2026")` article.
-#' The learners are provided by \CRANpkg{mlr3proba} and \pkg{mlr3extralearners}.
+#' The learners are provided by \pkg{mlr3proba} and \pkg{mlr3extralearners}.
 #'
+#' The tuning spaces follow the experiment code of the article
+#' (\url{https://github.com/slds-lmu/paper_2023_survival_benchmark}),
+#' which is the record of the configurations that were actually run.
 #' The tuning spaces only cover the learner hyperparameters.
 #' In the article, each learner was additionally wrapped in a preprocessing pipeline,
-#' tuned with Bayesian optimization (grid search for `surv.flexspline` and `surv.rpart`),
-#' and XGBoost used the outer test set for early stopping.
+#' and tuned with Bayesian optimization (grid search for `surv.flexspline` and `surv.rpart`).
 #' Log-transformed ranges such as \eqn{2^x, x \in [-10, 10]} are expressed as equivalent `logscale = TRUE` ranges.
+#'
+#' Some configurations in the tuning spaces fail to train, e.g. `sample.fraction = 0` for `surv.ranger`,
+#' `nu = 0` for `surv.mboost`, or extreme values of `gamma` and `mu` for `surv.svm`.
+#' The article used the Kaplan-Meier estimator as a fallback learner for failed iterations,
+#' e.g. `learner$encapsulate("evaluate", lrn("surv.kaplan"))`,
+#' and we recommend the same when tuning with these spaces.
 #'
 #' The Akritas estimator and the parametric AFT model from the article are not included,
 #' because their learners were removed from \pkg{mlr3extralearners}.
+#' The additive Cox model, the Cox proportional hazards model, and the Kaplan-Meier and Nelson-Aalen estimators
+#' are not included because they were not tuned.
 #' The flexible parametric spline model uses `surv.flexspline`, the renamed `surv.flexible` learner.
+#'
+#' @section Deviations from the article:
+#' The search spaces in Table 5 of the supplementary material of the article differ from the experiment code in the
+#' following points.
+#' The tuning spaces follow the experiment code.
+#'
+#' * XGBoost: `eta` is tuned in \eqn{[0, 1]} instead of \eqn{[10^{-5}, 10^5]},
+#'   and `colsample_bytree` in \eqn{[0, 1]} instead of \eqn{(0, 1]}.
+#' * Survival SVM: `gamma` and `mu` are tuned in \eqn{[10^{-10}, 10^{10}]} instead of \eqn{[2^{-10}, 2^{10}]}.
+#' * Oblique random survival forest: `alpha` is not tuned,
+#'   and `split_min_obs` is set to `leaf_min_events + 5` instead of `split_min_events + 5`.
+#' * Model-based boosting: `nu` is tuned in \eqn{[0, 0.1]} instead of \eqn{(0, 0.1]}.
+#' * Flexible parametric splines: `k` is tuned in \eqn{\{1, \dots, 10\}} as in Table 5,
+#'   while the main text of the article states \eqn{\{2, \dots, 10\}}.
+#' * Random forests: `mtry` is tuned as a ratio of the number of features (`mtry.ratio`, `mtryratio`, `mtry_ratio`)
+#'   instead of \eqn{\{1, \dots, p\}}.
 #'
 #' @source
 #' `r format_bib("burk_2026")`
@@ -88,6 +114,8 @@
 #'
 #' The XGBoost tuning spaces tune `nrounds` internally via early stopping,
 #' so the learner's `$validate` field must be set, e.g. `lts("surv.xgboost.cox.sbb")$get_learner(validate = 0.2)`.
+#' In the article, `$validate` was set to `"test"`, so early stopping used the test sets of the inner resampling.
+#' The final model was trained with the mean of the early stopped `nrounds`.
 #'
 #' @section svm tuning space:
 #' `r rd_info(lts("surv.svm.sbb"))`
@@ -142,6 +170,7 @@ add_tuning_space(
 )
 
 # ncvreg, alpha = 1 selects the MCP penalty
+# gamma must be greater than 1 for MCP, so the lower bound is slightly above the article's exp(0)
 vals = list(
   penalty = "MCP",
   alpha = 1,
@@ -157,7 +186,7 @@ add_tuning_space(
   label = "Survival CV MCP-Penalized Regression (SBB)"
 )
 
-# penalized
+# penalized, lambda1 and lambda2 are untyped parameters and need an explicit domain
 vals = list(
   lambda1 = to_tune(p_dbl(2^-10, 2^10, logscale = TRUE)),
   lambda2 = to_tune(p_dbl(2^-10, 2^10, logscale = TRUE))
@@ -362,7 +391,7 @@ add_tuning_space(
   label = "Survival XGBoost AFT (SBB)"
 )
 
-# survivalsvm
+# survivalsvm, kernel.pars is an untyped parameter and needs an explicit domain
 vals = list(
   type = "hybrid",
   diff.meth = "makediff3",

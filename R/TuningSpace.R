@@ -144,18 +144,10 @@ TuningSpace = R6Class("TuningSpace",
     #' Printer.
     #'
     #' @param ... (ignored).
-     print = function(...) {
-      tab = imap_dtr(self$values, function(value, name) {
-        data.table(
-            id = name,
-            lower = if (inherits(value, "TuneToken")) value$content$lower,
-            upper = if (inherits(value, "TuneToken")) value$content$upper,
-            levels = if (inherits(value, "TuneToken")) list(value$content$param$levels),
-            logscale = if (inherits(value, "TuneToken")) isTRUE(value$content$logscale),
-            constant = if (!inherits(value, "TuneToken")) value
-          )
-        }, .fill = TRUE)
-      setcolorder(tab, c("id", "lower", "upper", "levels", "logscale"))
+    print = function(...) {
+      tab = as.data.table(self)
+      constants = map(self$values, function(value) if (inherits(value, "TuneToken")) NULL else value)
+      set(tab, j = "constant", value = list(unname(constants)))
 
       msg_h =  if (is.null(self$label) || is.na(self$label)) "" else paste0(": ", self$label)
       cat_cli(cli_h1("{.cls {class(self)[1L]}} ({self$id}){msg_h}"))
@@ -192,20 +184,15 @@ rd_info.TuningSpace = function(obj, ...) { # nolint
       } else if ("TuneToken" %nin% class(space)) {
         sprintf("* %s -", name)
       } else {
+        info = tune_token_info(space)
         switch(ps$params[name, , on = "id"]$cls,
-          "ParamLgl" = sprintf("* %s \\[%s\\]", name, as_short_string(space$content$levels[[1]] %??% c(TRUE, FALSE))),
-          "ParamFct" = sprintf("* %s \\[%s\\]", name, rd_format_string(space$content$levels[[1]])),
+          "ParamLgl" = sprintf("* %s \\[%s\\]", name, as_short_string(info$levels %??% c(TRUE, FALSE))),
+          "ParamFct" = sprintf("* %s \\[%s\\]", name, rd_format_string(info$levels)),
           {
-            content = space$content
-            # Domain tokens, e.g. to_tune(p_dbl(logscale = TRUE)), store bounds on the log scale
-            logscale = isTRUE(content$logscale) || isTRUE(content$cargo[[1L]]$logscale)
-            lower = content$lower %??% ps$lower[[name]]
-            upper = content$upper %??% ps$upper[[name]]
-            if (inherits(content, "Domain") && logscale) {
-              lower = exp(lower)
-              upper = exp(upper)
-            }
-            sprintf("* %s %s %s", name, rd_format_range(lower, upper), if (logscale) "Logscale" else character(1))
+            lower = if (is.na(info$lower)) ps$lower[[name]] else info$lower
+            upper = if (is.na(info$upper)) ps$upper[[name]] else info$upper
+            logscale = if (info$logscale) "Logscale" else character(1)
+            sprintf("* %s %s %s", name, rd_format_range(lower, upper), logscale)
           }
         )
       }
@@ -222,19 +209,36 @@ as_search_space.TuningSpace = function(x, ...) { # nolint
 #' @export
 as.data.table.TuningSpace = function(x, ...) {
   tab = map_dtr(x$values, function(value) {
-    if (test_class(value, "ObjectTuneToken")) {
-      # old paradox: value$content$param
-      as.data.table(value$content$param %??% value$content)[, c("lower", "upper", "levels")]
-    } else if (is.atomic(value)) {
-      data.table(lower = NA, upper = NA, levels = NA, logscale = FALSE)
-    } else if (is.function(value)) {
-      data.table(lower = NA, upper = NA, levels = NA, logscale = FALSE)
+    info = if (inherits(value, "TuneToken")) {
+      tune_token_info(value)
     } else {
-      as.data.table(value$content)
+      list(lower = NA_real_, upper = NA_real_, levels = NULL, logscale = FALSE)
     }
-  }, .fill = TRUE)
+    data.table(lower = info$lower, upper = info$upper, levels = list(info$levels), logscale = info$logscale)
+  })
   tab[, "id" := names(x$values)]
-  setcolorder(tab, intersect(c("id", "lower", "upper", "levels", "logscale"), names(tab)))
-  if ("logscale" %in% names(tab)) tab[is.na(get("logscale")), "logscale" := FALSE]
+  setcolorder(tab, "id")
   tab[]
+}
+
+# Bounds on the original scale, levels and logscale flag of a tune token
+tune_token_info = function(token) {
+  content = token$content
+  if (test_class(token, "ObjectTuneToken")) {
+    # old paradox: value$content$param
+    domain = content$param %??% content
+    levels = if (is.list(domain$levels)) domain$levels[[1L]] else domain$levels
+    # domains created with logscale = TRUE store their bounds on the log scale
+    logscale = isTRUE(domain$cargo[[1L]]$logscale)
+    lower = domain$lower %??% NA_real_
+    upper = domain$upper %??% NA_real_
+    if (logscale) {
+      lower = exp(lower)
+      upper = exp(upper)
+    }
+    list(lower = lower, upper = upper, levels = levels, logscale = logscale)
+  } else {
+    list(lower = content$lower %??% NA_real_, upper = content$upper %??% NA_real_, levels = NULL,
+      logscale = isTRUE(content$logscale))
+  }
 }
